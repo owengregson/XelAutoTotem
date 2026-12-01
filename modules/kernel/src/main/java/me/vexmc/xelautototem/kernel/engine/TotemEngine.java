@@ -140,6 +140,15 @@ public final class TotemEngine {
 			return;
 		}
 		if (phase == Phase.CONFIRMING) {
+			if (goal != Goal.TOTEM && decide(s, now) == Goal.TOTEM) {
+				note("interrupted by a totem need");
+				plan = null;
+				begin(Goal.TOTEM, s, now);
+				if (now >= actAt) {
+					start(s, now);
+				}
+				return;
+			}
 			confirm(s, now);
 			return;
 		}
@@ -477,7 +486,7 @@ public final class TotemEngine {
 		if (plan != null) {
 			plan.context().release();
 		}
-		if (phase == Phase.ACTING && plan != null) {
+		if (phase == Phase.ACTING && plan != null && game.inWorld()) {
 			tidyUp(plan.context());
 		}
 		plan = null;
