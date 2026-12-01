@@ -477,7 +477,7 @@ public final class TotemEngine {
 		if (plan != null) {
 			plan.context().release();
 		}
-		if (phase == Phase.ACTING && plan != null) {
+		if (phase == Phase.ACTING && plan != null && game.inWorld()) {
 			tidyUp(plan.context());
 		}
 		plan = null;
