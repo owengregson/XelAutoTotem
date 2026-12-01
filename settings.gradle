@@ -1,10 +1,39 @@
+import groovy.json.JsonSlurper
+
 pluginManagement {
-    repositories {
-        maven {
-            name = 'Fabric'
-            url = 'https://maven.fabricmc.net/'
-        }
-        mavenCentral()
-        gradlePluginPortal()
-    }
+	repositories {
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'XelAutoTotem'
+
+// Pure-JDK engine. No Minecraft, no Fabric: everything the mod decides happens here.
+include 'kernel'
+project(':kernel').projectDir = file('modules/kernel')
+
+// The only code Fabric Loader sees directly. Picks the adapter for the running game.
+include 'bootstrap'
+project(':bootstrap').projectDir = file('modules/bootstrap')
+
+// One compile target per supported Minecraft version, all generated from
+// project/support-matrix.json. They share the sources in modules/adapter and
+// differ only in which seam implementations they pick up.
+//
+// -Pxat.versions=26.3,1.21.11 limits the build to a few targets while iterating.
+def matrix = new JsonSlurper().parse(file('project/support-matrix.json'))
+def only = providers.gradleProperty('xat.versions').orNull?.split(',')*.trim()
+matrix.versions.each { entry ->
+	if (only && !only.contains(entry.minecraft)) return
+	def name = "mc-${entry.minecraft}"
+	def dir = file("versions/${entry.minecraft}")
+	dir.mkdirs()
+	include name
+	project(":${name}").projectDir = dir
+	project(":${name}").buildFileName = '../../gradle/adapter.gradle'
 }

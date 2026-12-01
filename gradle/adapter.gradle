@@ -1,0 +1,236 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import xat.Versions
+
+// Build file of every versions/<minecraft> project (wired up in settings.gradle).
+//
+// An adapter is the Minecraft-facing half of the mod, compiled against exactly
+// one game version. All adapters are built from the same tree:
+//
+//   modules/adapter/shared/           code that compiles on every supported version
+//   modules/adapter/seams/<seam>/<v>/ code that differs, one directory per version
+//                                     at which that piece of the game's API changed
+//
+// For each seam the newest directory not newer than this project's Minecraft is
+// used (see xat.Versions.selectSeams). Nothing here is version-conditional
+// beyond that selection: there is no preprocessor and no reflection.
+
+def matrix = new JsonSlurper().parse(rootProject.file('project/support-matrix.json'))
+def entry = matrix.versions.find { "mc-${it.minecraft}" == project.name }
+if (entry == null) throw new GradleException("${project.name} is not in project/support-matrix.json")
+
+def mc = entry.minecraft as String
+def obfuscated = entry.obfuscated as boolean
+def javaLevel = entry.java as int
+
+// 26.1 dropped obfuscation, and with it the remapping half of Loom.
+apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+
+evaluationDependsOn(':kernel')
+evaluationDependsOn(':bootstrap')
+
+def adapterRoot = rootProject.file('modules/adapter')
+def seamDirs = Versions.selectSeams(new File(adapterRoot, 'seams'), mc)
+
+// The self-test is compiled into every adapter, in the same way and with its
+// own seams, so it is always known to build. The release jar strips it out
+// again; only the verification jar keeps it (see the root build file).
+def testerRoot = rootProject.file('modules/tester')
+def testerDirs = [new File(testerRoot, 'shared/java')] + Versions.selectSeams(new File(testerRoot, 'seams'), mc)
+
+def javaDirs = [new File(adapterRoot, 'shared/java')] + seamDirs + testerDirs
+def generatedResources = layout.buildDirectory.dir('generated/xat/resources')
+
+version = mc
+base {
+	archivesName = 'xelautototem-adapter'
+}
+
+repositories {
+	mavenCentral()
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter { includeGroup 'maven.modrinth' }
+	}
+}
+
+// Every class under mc/mixin in the selected sources is a mixin. The config
+// that lists them is generated, so adding a mixin to a seam is just adding the file.
+def generateMixinConfig = tasks.register('generateMixinConfig') {
+	def dirs = javaDirs
+	def outDir = generatedResources
+	def level = javaLevel
+	inputs.files(dirs.collect { fileTree(it) { include 'me/vexmc/xelautototem/mc/mixin/**/*.java' } })
+	inputs.property('level', level)
+	outputs.dir(outDir)
+	doLast {
+		def mixins = new TreeSet<String>()
+		dirs.each { File dir ->
+			new File(dir, 'me/vexmc/xelautototem/mc/mixin').listFiles()?.each { File f ->
+				if (f.name.endsWith('.java')) mixins << f.name.substring(0, f.name.length() - 5)
+			}
+			// Mixins that only the self-test needs live one package down.
+			new File(dir, 'me/vexmc/xelautototem/mc/mixin/selftest').listFiles()?.each { File f ->
+				if (f.name.endsWith('.java')) mixins << 'selftest.' + f.name.substring(0, f.name.length() - 5)
+			}
+		}
+		def config = [
+				required          : true,
+				minVersion        : '0.8',
+				package           : 'me.vexmc.xelautototem.mc.mixin',
+				compatibilityLevel: "JAVA_${level}".toString(),
+				client            : mixins.toList(),
+				injectors         : [defaultRequire: 1]
+		]
+		def target = new File(outDir.get().asFile, 'xelautototem.mc.mixins.json')
+		target.parentFile.mkdirs()
+		target.text = JsonOutput.prettyPrint(JsonOutput.toJson(config)) + '\n'
+	}
+}
+
+sourceSets {
+	main {
+		java {
+			srcDirs = javaDirs
+		}
+		resources {
+			srcDirs = [new File(adapterRoot, 'shared/resources')]
+			srcDir(files(generatedResources).builtBy(generateMixinConfig))
+		}
+	}
+}
+
+loom {
+	mods {
+		// In a dev run the kernel, the bootstrap and this adapter are one mod.
+		xelautototem {
+			sourceSet sourceSets.main
+			sourceSet project(':kernel').sourceSets.main
+			sourceSet project(':bootstrap').sourceSets.main
+		}
+	}
+	runs {
+		client {
+			runDir 'run'
+			programArgs '--username', 'XatDev'
+			vmArg '-Dxelautototem.dev=true'
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${mc}"
+	implementation project(':bootstrap')
+
+	if (obfuscated) {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${property('loader_version')}"
+		modImplementation "net.fabricmc.fabric-api:fabric-api:${entry.fabricApi}"
+		if (entry.modMenu) modCompileOnly "maven.modrinth:modmenu:${entry.modMenu}"
+	} else {
+		implementation "net.fabricmc:fabric-loader:${property('loader_version')}"
+		implementation "net.fabricmc.fabric-api:fabric-api:${entry.fabricApi}"
+		if (entry.modMenu) compileOnly "maven.modrinth:modmenu:${entry.modMenu}"
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = javaLevel
+	options.encoding = 'UTF-8'
+}
+
+// Old releases will not start on a current JVM, so dev runs use the Java the
+// game shipped with (17 at the lowest: nothing installs 16 any more).
+tasks.withType(JavaExec).configureEach {
+	javaLauncher = javaToolchains.launcherFor {
+		languageVersion = JavaLanguageVersion.of(Math.max(javaLevel, 17))
+	}
+}
+
+// ---- production run ---------------------------------------------------------
+//
+// Launches the real game for this version (intermediary names, plain Fabric
+// Loader, no dev classpath) with the universal jar in its mods folder. This is
+// how the shipped artifact is exercised, as opposed to runClient which runs
+// this project's own classes.
+
+configurations {
+	// Extra mods for the self-test instance only.
+	selfTestMods {
+		canBeConsumed = false
+		transitive = false
+	}
+}
+
+dependencies {
+	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${entry.fabricApi}"
+	// Mod Menu, so the self-test can check that its settings button reaches our screen.
+	if (entry.modMenu) selfTestMods "maven.modrinth:modmenu:${entry.modMenu}"
+}
+
+// The JVM arguments Mojang's launcher starts this version with. They are part
+// of the game: 26.3, the first release on SDL, needs -XX:StackShadowPages=32
+// and without it dies with a native stack overflow about a second after the
+// window opens, four launches out of five. Loom's run tasks do not pass them,
+// so they are read from the version metadata Loom has cached and added here.
+// Arguments with launcher placeholders (paths, the classpath) are left out.
+def launcherJvmArgs = []
+def versionInfo = new File(gradle.gradleUserHomeDir, "caches/fabric-loom/${mc}/mojang_minecraft_info.json")
+if (versionInfo.exists()) {
+	launcherJvmArgs = (new JsonSlurper().parse(versionInfo).arguments?.jvm ?: [])
+			.findAll { it instanceof String && !it.contains('${') && it != '-cp' }
+			.collect { it.toString() }
+}
+loom.runs.client.vmArgs(launcherJvmArgs)
+
+def selfTestNonce = providers.gradleProperty('xat.selftest').orNull
+def jarBase = "${rootProject.property('archives_base_name')}-${rootProject.property('mod_version')}"
+
+tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	group = 'verification'
+	description = "Runs Minecraft ${mc} as a player would, with the universal jar installed."
+	if (selfTestNonce) {
+		// -Pxat.selftest=<nonce> runs the scripted in-game test from the
+		// verification jar and quits. project/scripts/matrix.py drives this.
+		dependsOn ':selfTestJar'
+		mods.setFrom(rootProject.layout.buildDirectory.file("selftest/${jarBase}-selftest.jar"),
+				configurations.productionRuntimeMods, configurations.selfTestMods)
+		jvmArgs.add("-Dxelautototem.selftest=${selfTestNonce}".toString())
+		if (providers.gradleProperty('xat.selftest.cursor').isPresent()) {
+			jvmArgs.add('-Dxelautototem.selftest.cursor=true')
+		}
+		if (providers.gradleProperty('xat.selftest.bootOnly').isPresent()) {
+			jvmArgs.add('-Dxelautototem.selftest.bootOnly=true')
+		}
+		// A background run: the self-test leaves the real pointer where it is.
+		if (providers.gradleProperty('xat.selftest.background').isPresent()) {
+			jvmArgs.add('-Dxelautototem.selftest.background=true')
+		}
+	} else {
+		dependsOn ':universalJar'
+		mods.setFrom(rootProject.layout.buildDirectory.file("libs/${jarBase}.jar"), configurations.productionRuntimeMods)
+	}
+	// Self-tests get an instance of their own. They wipe its saves and settings
+	// before every launch, which must never happen to the instance you play in.
+	runDir = layout.projectDirectory.dir(selfTestNonce ? 'run-selftest' : 'run-prod')
+	jvmArgs.addAll(launcherJvmArgs)
+	programArgs.addAll('--width', '854', '--height', '480')
+	// -Pxat.jvmArgs="-Dfoo=bar -Dbaz=1" passes extra JVM arguments through.
+	providers.gradleProperty('xat.jvmArgs').orNull?.split(' ')?.findAll { it }?.each { jvmArgs.add(it) }
+	javaLauncher = javaToolchains.launcherFor {
+		languageVersion = JavaLanguageVersion.of(Math.max(javaLevel, 17))
+	}
+}
+
+// -Pxat.baseline launches the same production game without this mod, to tell
+// a fault of the mod from a fault of the game on this machine.
+if (providers.gradleProperty('xat.baseline').isPresent()) {
+	tasks.named('prodClient') {
+		mods.setFrom(configurations.productionRuntimeMods)
+	}
+}

@@ -1,0 +1,15 @@
+package me.vexmc.xelautototem.mc.selftest;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+
+/** Self-test seam: saving a screenshot the way the screenshot key does. Up to 26.1 that names the render target. */
+public final class TestShots {
+	private TestShots() {
+	}
+
+	/** Writes the frame on screen to the instance's screenshots folder. */
+	public static void take(Minecraft mc) {
+		Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(), message -> { });
+	}
+}

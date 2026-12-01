@@ -1,0 +1,7 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "me.vexmc.xelautototem.bootstrap.unused",
+	"plugin": "me.vexmc.xelautototem.bootstrap.MixinGate",
+	"mixins": []
+}

@@ -1,0 +1,26 @@
+{
+	"schemaVersion": 1,
+	"id": "xelautototem",
+	"version": "${version}",
+	"name": "XelAutoTotem",
+	"description": "Automatic totem management with human-like timing and mouse movement.",
+	"authors": ["owengregson"],
+	"contact": {
+		"sources": "https://github.com/owengregson/XelAutoTotem",
+		"issues": "https://github.com/owengregson/XelAutoTotem/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/xelautototem/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["me.vexmc.xelautototem.bootstrap.Bootstrap"],
+		"modmenu": ["me.vexmc.xelautototem.bootstrap.ModMenuHook::INSTANCE"]
+	},
+	"mixins": ["xelautototem.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": ">=1.17.1",
+		"java": ">=16",
+		"fabric-lifecycle-events-v1": "*"
+	}
+}

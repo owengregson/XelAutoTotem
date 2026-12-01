@@ -1,78 +1,31 @@
-# Gradle files
+# Gradle
 .gradle/
 build/
-out/
+!gradle/wrapper/gradle-wrapper.jar
 
-# IntelliJ IDEA files
-*.iml
+# Per-version projects are generated from project/support-matrix.json; only
+# their run directories and build output ever live here.
+/versions/
+
+# IDEs
 .idea/
-out/
+*.iml
 *.ipr
 *.iws
-.gradle/
-build/
-.gradle/
-build/
-
-# VS Code files
 .vscode/
-
-# Eclipse files
 .classpath
 .project
 .settings/
+bin/
+out/
 
-# Temporary files
-*.log
-*.lock
-*.tmp
-*.bak
-*.swp
-
-# OS-specific files
+# OS
 .DS_Store
 Thumbs.db
 
-# Minecraft-related files
-run/
-logs/
-cache/
-
-# JAR files
-*.war
-*.ear
-
-# Dependency caches
-.gradle/
-build/
-out/
-
-# JetBrains Rider
-.idea/
-*.sln
-*.suo
-*.csproj
-*.csproj.user
-*.pidb
-*.unityproj
-*.vscode
-
-# Eclipse
-.classpath
-.project
-.settings/
-
-# NetBeans
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-
-# VS Code
-.vscode/
-
-# Miscellaneous
+# Misc
 *.log
 *.tmp
 *.swp
+hs_err_pid*
+replay_pid*

@@ -1,0 +1,52 @@
+plugins {
+	id 'java-library'
+}
+
+// The bootstrap is the only code Fabric Loader is told about. It uses nothing
+// but the loader's own API, which is the same on every Minecraft version,
+// works out which game is running and hands over to the matching adapter.
+
+repositories {
+	maven {
+		name = 'Fabric'
+		url = 'https://maven.fabricmc.net/'
+	}
+	mavenCentral()
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter { includeGroup 'maven.modrinth' }
+	}
+}
+
+dependencies {
+	api project(':kernel')
+	// Only for the name of one interface, ModMenuApi, which has been the same
+	// in every Mod Menu release. Not transitive: nothing else of it is wanted.
+	compileOnly("maven.modrinth:modmenu:${modmenu_api_version}") { transitive = false }
+	compileOnly "net.fabricmc:fabric-loader:${loader_version}"
+	compileOnly "net.fabricmc:sponge-mixin:${mixin_version}"
+	compileOnly "org.ow2.asm:asm-tree:${asm_version}"
+	compileOnly "org.apache.logging.log4j:log4j-api:${log4j_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 16
+	options.encoding = 'UTF-8'
+}
+
+base {
+	archivesName = 'xelautototem-bootstrap'
+}
+
+processResources {
+	def props = [version: project.version.toString()]
+	inputs.properties props
+	filesMatching('fabric.mod.json') {
+		expand props
+	}
+}

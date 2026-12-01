@@ -1,0 +1,83 @@
+plugins {
+	id 'java-library'
+}
+
+// The kernel is plain Java. It knows nothing about Minecraft or Fabric, which
+// is what lets one copy of it serve every supported version and be unit tested
+// without launching the game. The build fails if that ever stops being true.
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	// Minecraft has shipped Gson since long before 1.17, so it is only needed to compile.
+	compileOnly "com.google.code.gson:gson:${gson_version}"
+
+	testImplementation "com.google.code.gson:gson:${gson_version}"
+	testImplementation platform("org.junit:junit-bom:${junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Minecraft 1.17.1 runs on Java 16, so that is the language level of
+// everything shared across versions.
+tasks.named('compileJava', JavaCompile) {
+	options.release = 16
+}
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+}
+
+base {
+	archivesName = 'xelautototem-kernel'
+}
+
+test {
+	useJUnitPlatform()
+	testLogging {
+		events 'failed', 'skipped'
+		exceptionFormat = 'full'
+	}
+}
+
+// Renders the settings screen, the HUD and a plot of planned mouse paths to
+// PNG files, without starting the game. See UiPreview in the test sources.
+tasks.register('uiPreview', JavaExec) {
+	group = 'verification'
+	description = 'Writes PNG previews of the mod\'s interface to build/ui-preview.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'me.vexmc.xelautototem.kernel.ui.UiPreview'
+	args layout.buildDirectory.dir('ui-preview').get().asFile.absolutePath
+	systemProperty 'java.awt.headless', 'true'
+}
+
+// The same for the painted settings screen, which draws itself and so comes
+// out exactly as it does in game. See CardPreview in the test sources.
+tasks.register('cardPreview', JavaExec) {
+	group = 'verification'
+	description = 'Writes PNG previews of the painted settings screen to build/card-preview.'
+	// The logo lives with the bootstrap; in the shipped jar it sits beside the kernel.
+	classpath = sourceSets.test.runtimeClasspath + files(rootProject.file('modules/bootstrap/src/main/resources'))
+	mainClass = 'me.vexmc.xelautototem.kernel.ui.CardPreview'
+	args layout.buildDirectory.dir('card-preview').get().asFile.absolutePath
+	systemProperty 'java.awt.headless', 'true'
+}
+
+// Guard: nothing in the kernel may reference Minecraft, Fabric, Mixin or LWJGL.
+def verifyPure = tasks.register('verifyKernelIsPure') {
+	group = 'verification'
+	description = 'Fails if the kernel references anything outside the JDK and Gson.'
+	def classes = sourceSets.main.output.classesDirs
+	inputs.files(classes)
+	doLast {
+		def forbidden = ['net/minecraft/', 'net/fabricmc/', 'com/mojang/', 'org/spongepowered/', 'org/lwjgl/']
+		def offenders = []
+		classes.asFileTree.matching { include '**/*.class' }.each { file ->
+			def text = new String(file.bytes, 'ISO-8859-1')
+			forbidden.each { if (text.contains(it)) offenders << "${file.name} -> ${it}" }
+		}
+		if (offenders) throw new GradleException("Kernel is not pure:\n  " + offenders.join('\n  '))
+	}
+}
+tasks.named('check') { dependsOn verifyPure }
