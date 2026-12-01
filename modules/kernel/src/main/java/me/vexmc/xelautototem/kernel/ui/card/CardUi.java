@@ -1168,6 +1168,12 @@ public final class CardUi implements ConfigUi.Screen {
 			menu = null;
 			pressed = false;
 			rightPressed = false;
+			return;
+		}
+		Object[] values = menu.values();
+		if (mx >= menuX && mx < menuX + menuW && my >= menuY + 4 && my < menuY + 4 + values.length * 30) {
+			int index = Maths.clamp((int) ((my - menuY - 4) / 30), 0, values.length - 1);
+			hint(((Labeled) values[index]).label() + ": " + ((Labeled) values[index]).hint(), false);
 		}
 	}
 
@@ -1194,9 +1200,6 @@ public final class CardUi implements ConfigUi.Screen {
 					chosen ? Ink.GOLD_LIGHT : Ink.mix(Ink.TEXT_SOFT, Ink.TEXT, lit));
 			if (chosen) {
 				Glyphs.tick(p, menuX + menuW - 16, iy + 15, Ink.GOLD);
-			}
-			if (over) {
-				hint(((Labeled) values[i]).label() + ": " + ((Labeled) values[i]).hint(), false);
 			}
 		}
 		p.endShift();
