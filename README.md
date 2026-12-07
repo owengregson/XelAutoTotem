@@ -102,6 +102,8 @@ Built and tested with Fabric Loader 0.20.1. Older loaders back to 0.16 are accep
 
 On a Minecraft version the jar does not know (a new release, a snapshot), the mod logs one line and stays off. It never loads code built for a different game.
 
+**Other mods.** The mod's mixins only add a call at the start of a few methods and read a few fields. Any number of mods can do that to the same method, and the build refuses anything that could collide with another mod (the rules are in [architecture](project/docs/architecture.md#mixins)). If another mod removes a place the mod hooks into, the game still starts, the log says which hook is missing, and the mod carries on without it.
+
 Known limits:
 
 - On Wayland the compositor does not let a program move the pointer. The game is still told where the cursor is, so hovering and the swap work, but the pointer you see does not travel.

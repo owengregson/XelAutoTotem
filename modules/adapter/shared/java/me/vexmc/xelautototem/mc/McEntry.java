@@ -8,6 +8,7 @@ import org.apache.logging.log4j.Logger;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import me.vexmc.xelautototem.bootstrap.AdapterEntry;
+import me.vexmc.xelautototem.bootstrap.MixinReport;
 import me.vexmc.xelautototem.kernel.XatCore;
 import me.vexmc.xelautototem.kernel.config.Options;
 import me.vexmc.xelautototem.mc.seam.Huds;
@@ -48,6 +49,7 @@ public final class McEntry implements AdapterEntry {
 		KeyMapping settingsKey = Keys.register("key.xelautototem.settings", InputConstants.KEY_K);
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			reportMixinTrouble();
 			while (toggleKey.consumeClick()) {
 				core.toggle();
 			}
@@ -68,6 +70,21 @@ public final class McEntry implements AdapterEntry {
 	@Override
 	public Object modMenuApi() {
 		return new McModMenu();
+	}
+
+	/**
+	 * The mixins never stop the game when they cannot be applied, so a missing
+	 * hook has to be said out loud instead. A mixin is applied when the class
+	 * it targets is first loaded, which for some is long after start-up, so
+	 * this looks every tick. Almost always there is nothing to see.
+	 */
+	private static void reportMixinTrouble() {
+		for (String problem : MixinReport.newProblems()) {
+			LOGGER.warn("[XelAutoTotem] {}. The mod keeps running without it.", problem);
+		}
+		if (Hooks.tick()) {
+			LOGGER.warn("[XelAutoTotem] The frame hook is not running, so the cursor will be moved once per tick instead.");
+		}
 	}
 
 	/**

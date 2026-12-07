@@ -1,4 +1,4 @@
-package me.vexmc.xelautototem.mc.mixin;
+package me.vexmc.xelautototem.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -9,5 +9,5 @@ import net.minecraft.client.MouseHandler;
 @Mixin(MouseHandler.class)
 public interface MouseHandlerInvoker {
 	@Invoker("onMove")
-	void xat$onMove(long window, double x, double y);
+	void xelautototem$onMove(long window, double x, double y);
 }

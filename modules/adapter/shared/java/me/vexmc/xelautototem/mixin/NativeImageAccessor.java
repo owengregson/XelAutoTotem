@@ -1,4 +1,4 @@
-package me.vexmc.xelautototem.mc.mixin;
+package me.vexmc.xelautototem.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -18,5 +18,5 @@ import com.mojang.blaze3d.platform.NativeImage;
 @Mixin(NativeImage.class)
 public interface NativeImageAccessor {
 	@Accessor("pixels")
-	long xat$pixels();
+	long xelautototem$pixels();
 }

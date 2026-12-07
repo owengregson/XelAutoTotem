@@ -10,7 +10,7 @@ import com.mojang.blaze3d.platform.Window;
 import me.vexmc.xelautototem.kernel.port.GamePort;
 import me.vexmc.xelautototem.kernel.port.SlotBox;
 import me.vexmc.xelautototem.kernel.util.Rect;
-import me.vexmc.xelautototem.mc.mixin.ContainerScreenAccessor;
+import me.vexmc.xelautototem.mixin.ContainerScreenAccessor;
 import me.vexmc.xelautototem.mc.seam.Clicks;
 import me.vexmc.xelautototem.mc.seam.Cursors;
 import me.vexmc.xelautototem.mc.seam.Hotbar;
@@ -212,8 +212,8 @@ final class McGame implements GamePort {
 			}
 			int inventoryIndex = slot.container == inventory ? slot.getContainerSlot() : -1;
 			Rect bounds = new Rect(
-					(accessor.xat$leftPos() + slot.x) * scaleX,
-					(accessor.xat$topPos() + slot.y) * scaleY,
+					(accessor.xelautototem$leftPos() + slot.x) * scaleX,
+					(accessor.xelautototem$topPos() + slot.y) * scaleY,
 					SLOT_SIZE * scaleX,
 					SLOT_SIZE * scaleY);
 			boxes.add(new SlotBox(slot.index, inventoryIndex, bounds, classify(slot.getItem())));
@@ -227,7 +227,7 @@ final class McGame implements GamePort {
 		if (screen == null) {
 			return -1;
 		}
-		Slot hovered = ((ContainerScreenAccessor) screen).xat$hoveredSlot();
+		Slot hovered = ((ContainerScreenAccessor) screen).xelautototem$hoveredSlot();
 		return hovered == null ? -1 : hovered.index;
 	}
 
@@ -331,7 +331,7 @@ final class McGame implements GamePort {
 		if (screen == null) {
 			return;
 		}
-		Slot hovered = ((ContainerScreenAccessor) screen).xat$hoveredSlot();
+		Slot hovered = ((ContainerScreenAccessor) screen).xelautototem$hoveredSlot();
 		if (hovered != null && screen.getMenu().getCarried().isEmpty()) {
 			Clicks.swapOnScreen(screen, hovered, button);
 		}
@@ -343,7 +343,7 @@ final class McGame implements GamePort {
 		if (screen == null) {
 			return;
 		}
-		Slot hovered = ((ContainerScreenAccessor) screen).xat$hoveredSlot();
+		Slot hovered = ((ContainerScreenAccessor) screen).xelautototem$hoveredSlot();
 		if (hovered != null) {
 			Clicks.pickupOnScreen(screen, hovered);
 		}

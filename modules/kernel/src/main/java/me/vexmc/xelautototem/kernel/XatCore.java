@@ -82,7 +82,12 @@ public final class XatCore {
 
 	/** The local player's totem just popped. */
 	public void onPop() {
-		engine.onPop();
+		try {
+			engine.onPop();
+		} catch (RuntimeException e) {
+			// This is called from inside the game's packet handler.
+			fail("pop", e);
+		}
 	}
 
 	/** The toggle key was pressed. */

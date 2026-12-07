@@ -239,7 +239,8 @@ def main():
         for problem in result["problems"]:
             print(f"    {problem}", flush=True)
         for key, value in result["details"].items():
-            if key.startswith("scenario.") or key in ("settings-screen", "settings-click", "modmenu", "world", "hud"):
+            if key.startswith("scenario.") or key in ("settings-screen", "settings-click", "modmenu", "world", "hud",
+                                                      "neighbours", "mixins"):
                 print(f"    {key}: {value}", flush=True)
 
     if desktop is not None:

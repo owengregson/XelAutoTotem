@@ -1,4 +1,4 @@
-package me.vexmc.xelautototem.mc.mixin;
+package me.vexmc.xelautototem.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -16,14 +16,14 @@ import net.minecraft.world.inventory.Slot;
 @Mixin(AbstractContainerScreen.class)
 public interface ContainerScreenAccessor {
 	@Accessor("leftPos")
-	int xat$leftPos();
+	int xelautototem$leftPos();
 
 	@Accessor("topPos")
-	int xat$topPos();
+	int xelautototem$topPos();
 
 	@Accessor("hoveredSlot")
-	Slot xat$hoveredSlot();
+	Slot xelautototem$hoveredSlot();
 
 	@Invoker("slotClicked")
-	void xat$slotClicked(Slot slot, int slotId, int button, ClickType type);
+	void xelautototem$slotClicked(Slot slot, int slotId, int button, ClickType type);
 }

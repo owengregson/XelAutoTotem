@@ -58,6 +58,22 @@ tasks.register('selfTestJar', UniversalJar) {
 	output = layout.buildDirectory.file("selftest/${archiveBase}-${modVersion}-selftest.jar")
 }
 
+// Two do-nothing mods for the self-test instance, each with a mixin config of
+// its own: one sorts before this mod and one after, so this mod's config is
+// never the last one Mixin handles. See xat.NeighbourMod for why that matters.
+def neighbourIds = ['aaa-xat-neighbour', 'zzz-xat-neighbour']
+def neighbourTasks = neighbourIds.collect { String id ->
+	tasks.register("neighbourMod-${id}", xat.NeighbourMod) {
+		modId = id
+		output = layout.buildDirectory.file("selftest/neighbours/${id}.jar")
+	}
+}
+tasks.register('neighbourMods') {
+	group = 'verification'
+	description = 'Builds the do-nothing mods that sit next to this one in the self-test instance.'
+	dependsOn neighbourTasks
+}
+
 tasks.register('build') {
 	group = 'build'
 	description = 'Runs the kernel tests and assembles the universal jar.'

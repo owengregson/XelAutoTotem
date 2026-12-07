@@ -44,6 +44,12 @@ public final class Bootstrap implements ClientModInitializer {
 			LOGGER.warn("[XelAutoTotem] Disabled: {}.", resolution.problem());
 			return null;
 		}
+		if (!resolution.mixins().isEmpty() && !MixinReport.consulted()) {
+			// Mixin never asked MixinGate for the mixins, so none of them exist
+			// and the adapter would be calling into hooks that are not there.
+			LOGGER.warn("[XelAutoTotem] Disabled: Mixin did not load xelautototem.mixins.json, so the mod's hooks are missing.");
+			return null;
+		}
 		try {
 			Class<?> type = Class.forName(resolution.entryClass(), true, Bootstrap.class.getClassLoader());
 			adapter = (AdapterEntry) type.getDeclaredConstructor().newInstance();
