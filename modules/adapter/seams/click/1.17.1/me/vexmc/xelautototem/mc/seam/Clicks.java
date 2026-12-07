@@ -1,6 +1,6 @@
 package me.vexmc.xelautototem.mc.seam;
 
-import me.vexmc.xelautototem.mc.mixin.ContainerScreenAccessor;
+import me.vexmc.xelautototem.mixin.ContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ClickType;
@@ -18,11 +18,11 @@ public final class Clicks {
 
 	/** The same swap, the way the open screen performs it for a key press over a slot. */
 	public static void swapOnScreen(AbstractContainerScreen<?> screen, Slot slot, int button) {
-		((ContainerScreenAccessor) screen).xat$slotClicked(slot, slot.index, button, ClickType.SWAP);
+		((ContainerScreenAccessor) screen).xelautototem$slotClicked(slot, slot.index, button, ClickType.SWAP);
 	}
 
 	/** A left click on a slot: pick up, put down or exchange with the cursor. */
 	public static void pickupOnScreen(AbstractContainerScreen<?> screen, Slot slot) {
-		((ContainerScreenAccessor) screen).xat$slotClicked(slot, slot.index, 0, ClickType.PICKUP);
+		((ContainerScreenAccessor) screen).xelautototem$slotClicked(slot, slot.index, 0, ClickType.PICKUP);
 	}
 }

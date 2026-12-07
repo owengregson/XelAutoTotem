@@ -1,6 +1,6 @@
 package me.vexmc.xelautototem.mc.seam;
 
-import me.vexmc.xelautototem.mc.mixin.MouseHandlerInvoker;
+import me.vexmc.xelautototem.mixin.MouseHandlerInvoker;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -18,6 +18,6 @@ public final class MouseFeed {
 	}
 
 	public static void moved(Minecraft mc, double x, double y) {
-		((MouseHandlerInvoker) mc.mouseHandler).xat$onMove(Windows.handle(mc.getWindow()), x, y);
+		((MouseHandlerInvoker) mc.mouseHandler).xelautototem$onMove(Windows.handle(mc.getWindow()), x, y);
 	}
 }

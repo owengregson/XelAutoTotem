@@ -2,6 +2,9 @@ package me.vexmc.xelautototem.bootstrap;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -19,10 +22,16 @@ import net.fabricmc.loader.api.ModContainer;
  * different game.
  *
  * In a development run there is no index, only the single adapter of the
- * project being run, which lives in the unrelocated package.
+ * project being run, which lives in the unrelocated packages and lists its
+ * mixins in {@code xelautototem.adapter.properties}.
+ *
+ * Nothing here throws. It is called from inside Mixin, by {@link MixinGate},
+ * where an exception would stop every mod's mixins and not only this one's.
  */
 public final class AdapterResolver {
 	public static final String INDEX = "xelautototem.adapters.properties";
+	/** What one adapter project says about itself; only read in a development run. */
+	public static final String DEV_INDEX = "xelautototem.adapter.properties";
 	/** Set to an adapter id (for example {@code v26_3}) to force one on an unlisted version. */
 	public static final String OVERRIDE_PROPERTY = "xelautototem.adapter";
 	/** Set to {@code true} to keep the mod from loading anything at all, without removing the jar. */
@@ -39,15 +48,19 @@ public final class AdapterResolver {
 		private final String minecraft;
 		private final String id;
 		private final String entryClass;
-		private final String mixinConfig;
+		private final List<String> mixins;
 		private final String problem;
 
-		private Resolution(String minecraft, String id, String entryClass, String mixinConfig, String problem) {
+		private Resolution(String minecraft, String id, String entryClass, List<String> mixins, String problem) {
 			this.minecraft = minecraft;
 			this.id = id;
 			this.entryClass = entryClass;
-			this.mixinConfig = mixinConfig;
+			this.mixins = Collections.unmodifiableList(mixins);
 			this.problem = problem;
+		}
+
+		private static Resolution none(String minecraft, String problem) {
+			return new Resolution(minecraft, null, null, Collections.emptyList(), problem);
 		}
 
 		public boolean supported() {
@@ -67,9 +80,13 @@ public final class AdapterResolver {
 			return entryClass;
 		}
 
-		/** Mixin config to register for this adapter, or null if it has none. */
-		public String mixinConfig() {
-			return mixinConfig;
+		/**
+		 * The mixin classes of this adapter, named relative to the package of the
+		 * mod's one mixin config ({@code me.vexmc.xelautototem.mixin}). Empty when
+		 * there is no adapter.
+		 */
+		public List<String> mixins() {
+			return mixins;
 		}
 
 		/** Why no adapter applies, or null when one does. */
@@ -80,23 +97,27 @@ public final class AdapterResolver {
 
 	public static synchronized Resolution resolve() {
 		if (cached == null) {
-			cached = compute();
+			try {
+				cached = compute();
+			} catch (Throwable t) {
+				cached = Resolution.none("unknown", "the adapter index could not be read (" + t + ")");
+			}
 		}
 		return cached;
 	}
 
-	private static Resolution compute() {
+	private static Resolution compute() throws IOException {
 		String minecraft = minecraftVersion();
 		if (Boolean.getBoolean(DISABLE_PROPERTY)) {
-			return new Resolution(minecraft, null, null, null, "switched off with -D" + DISABLE_PROPERTY + "=true");
+			return Resolution.none(minecraft, "switched off with -D" + DISABLE_PROPERTY + "=true");
 		}
-		Properties index = loadIndex();
+		Properties index = load(INDEX);
 
 		if (index == null) {
 			// Development run: the adapter of the project being run, not relocated.
-			boolean hasMixins = AdapterResolver.class.getClassLoader().getResource("xelautototem.mc.mixins.json") != null;
-			return new Resolution(minecraft, "dev", ADAPTER_PACKAGE + ".McEntry",
-					hasMixins ? "xelautototem.mc.mixins.json" : null, null);
+			Properties dev = load(DEV_INDEX);
+			List<String> mixins = dev == null ? Collections.emptyList() : names(dev.getProperty("mixins"), "");
+			return new Resolution(minecraft, "dev", ADAPTER_PACKAGE + ".McEntry", mixins, null);
 		}
 
 		String id = System.getProperty(OVERRIDE_PROPERTY);
@@ -104,16 +125,27 @@ public final class AdapterResolver {
 			id = lookup(index, minecraft);
 		}
 		if (id == null) {
-			return new Resolution(minecraft, null, null, null,
-					"Minecraft " + minecraft + " is not in this build's support matrix ("
-							+ index.getProperty("range", "unknown range") + ")");
+			return Resolution.none(minecraft, "Minecraft " + minecraft + " is not in this build's support matrix ("
+					+ index.getProperty("range", "unknown range") + ")");
 		}
 		if (index.getProperty("adapter." + id + ".built") == null) {
-			return new Resolution(minecraft, null, null, null, "Unknown adapter '" + id + "'");
+			return Resolution.none(minecraft, "Unknown adapter '" + id + "'");
 		}
-		String mixins = index.getProperty("adapter." + id + ".mixins");
-		return new Resolution(minecraft, id, ADAPTER_PACKAGE + "." + id + ".McEntry",
-				mixins == null || mixins.isEmpty() ? null : mixins, null);
+		// In the shipped jar every adapter's mixins sit in a package of their own.
+		List<String> mixins = names(index.getProperty("adapter." + id + ".mixins"), id + ".");
+		return new Resolution(minecraft, id, ADAPTER_PACKAGE + "." + id + ".McEntry", mixins, null);
+	}
+
+	private static List<String> names(String commaSeparated, String prefix) {
+		List<String> names = new ArrayList<>();
+		if (commaSeparated != null) {
+			for (String name : commaSeparated.split(",")) {
+				if (!name.trim().isEmpty()) {
+					names.add(prefix + name.trim());
+				}
+			}
+		}
+		return names;
 	}
 
 	private static String lookup(Properties index, String minecraft) {
@@ -127,16 +159,14 @@ public final class AdapterResolver {
 		return id;
 	}
 
-	private static Properties loadIndex() {
-		try (InputStream in = AdapterResolver.class.getClassLoader().getResourceAsStream(INDEX)) {
+	private static Properties load(String resource) throws IOException {
+		try (InputStream in = AdapterResolver.class.getClassLoader().getResourceAsStream(resource)) {
 			if (in == null) {
 				return null;
 			}
 			Properties properties = new Properties();
 			properties.load(in);
 			return properties;
-		} catch (IOException e) {
-			throw new IllegalStateException("Could not read " + INDEX, e);
 		}
 	}
 

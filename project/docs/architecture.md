@@ -40,7 +40,7 @@ The kernel is compiled for Java 16, the level of the oldest supported game.
 
 ### Adapter
 
-The adapter implements `GamePort` and `Canvas` against Minecraft, forwards the game's events to the kernel, and contains the mixins.
+The adapter implements `GamePort` and `Canvas` against Minecraft, forwards the game's events to the kernel, and comes with the mixins (see [Mixins](#mixins) for the rules they follow).
 
 Mojang's own names are used everywhere. For obfuscated versions (up to 1.21.11) Loom maps them; 26.1 and later are not obfuscated.
 
@@ -83,18 +83,56 @@ The current seams:
 | `mousefeed` | telling the game the cursor moved | 26.3 |
 | `mousebuttons` | the mixin that drops the player's clicks during a capture (`onPress` vs `onButton`) | 1.21.9 |
 
-A seam folder can hold a mixin as well as a helper class (see `click`). The mixin config of each version is generated from the mixin classes that ended up in its sources.
+A seam folder can hold a mixin as well as a helper class (see `click`). Mixins go in the package `me.vexmc.xelautototem.mixin`, next to `mc`, not inside it. The list of mixins of each version is generated from the mixin classes that ended up in its sources.
 
 ### Bootstrap
 
-Fabric Loader knows three things about the mod, all in the bootstrap: the client entrypoint, the Mod Menu entrypoint, and one empty mixin config with a plugin.
+Fabric Loader knows three things about the mod, all in the bootstrap: the client entrypoint, the Mod Menu entrypoint, and one mixin config, `xelautototem.mixins.json`, which names a plugin and no mixins.
 
-At launch `AdapterResolver` reads the game version from the loader and looks it up in `xelautototem.adapters.properties`, an index written by the build. That gives an adapter id.
+At launch `AdapterResolver` reads the game version from the loader and looks it up in `xelautototem.adapters.properties`, an index written by the build. That gives an adapter id and the names of that adapter's mixins.
 
-- `MixinGate`, the plugin of the empty mixin config, registers the mixin config of that adapter. Configs for other versions are never parsed.
+- `MixinGate`, the plugin of the mixin config, hands Mixin those names when Mixin asks the plugin for additional mixins. The mixins of the other adapters are never named, so Mixin never reads them.
 - `Bootstrap` loads `me.vexmc.xelautototem.mc.<id>.McEntry` and starts it.
 
 If the version is not in the index the mod logs one line and does nothing. If the adapter throws while starting, that is logged and the mod stays off. It never takes the game down.
+
+## Mixins
+
+Mixins from every installed mod are merged into the same game classes, so this is where mods break each other. The mod is built so that it cannot be either side of such a break, and the build checks it.
+
+### What went wrong in 2.0.0
+
+2.0.0 had one mixin config per adapter and registered the right one at run time, by calling `Mixins.addConfiguration` from the plugin's `onLoad`. Mixin calls `onLoad` while it is walking its list of configs, and adding to a list that is being walked makes Java throw. It only throws if there is a next element, that is, if some other mod's config comes after this one. Fabric Loader orders configs by mod id, and in every test nothing sorted after `xelautototem`, so everything passed. With any mod installed whose id sorts later and which has mixins of its own, the game died before the window opened, and the crash report named whichever class happened to be loading ([issue #3](https://github.com/owengregson/XelAutoTotem/issues/3)).
+
+The fix is not to reach into Mixin at all. A config plugin has a method for exactly this job, `getMixins()`, and that is all `MixinGate` uses.
+
+### The rules
+
+`buildSrc/…/MixinPolicy.groovy` checks these against the compiled classes whenever the jar is assembled, and the build fails with the list of what broke them.
+
+1. **Only `@Inject`, `@Accessor` and `@Invoker`.** Any number of mods can inject at the same place. A redirect, an overwrite or a modified constant or argument claims a piece of a method for one mod, and the second mod to claim it fails.
+2. **Injections only at `HEAD`, `RETURN` or `TAIL`.** Every method has those, whatever another mod has done to its body. A point inside the body (a particular call, a field access) is gone as soon as someone redirects or removes it.
+3. **No captured locals, and no injection is demanded.** The config has `"required": false` and `defaultRequire: 0`. If a hook cannot be installed the game starts anyway.
+4. **Nothing added to a game class can clash by name.** Every member is called `xelautototem$…`, hooks are private, and mixins add no fields, no interfaces and no static initialiser.
+5. **A hook is a one-line call into the mod.** It touches nothing but the mod's own classes (see `Hooks`), so what the mod does never runs as part of somebody else's rewritten method body.
+6. **Mixins live in a package of their own.** Mixin refuses to load an ordinary class from a mixin package, so `me.vexmc.xelautototem.mixin` holds mixins only, and each adapter lists exactly the ones it has.
+7. **Outside the mixins, the only Mixin API used is the config plugin interface.** No configs registered at run time, no global Mixin settings changed. Both act on every mod's mixins, not just this mod's.
+8. **One config, with its own refmap.** A config that names no refmap makes Mixin read `mixin.refmap.json`, which can be another mod's file. Ours names `xelautototem.refmap.json`, which is empty because Loom writes the remapped names into the classes.
+
+To allow something the rules forbid, change the rule in `MixinPolicy` and write down why it cannot collide.
+
+### When a hook is missing
+
+Rule 3 means a hook can be missing without anything crashing, so the mod has to notice by itself.
+
+- `MixinReport` (bootstrap) is told by `MixinGate` each time one of the mixins has been applied. It then looks through the game class for a call to each hook the mixin should have added. A hook nobody calls is a problem, and the adapter logs it: `could not install the hook 'frame' of MinecraftMixin in net.minecraft.client.Minecraft; another mod has probably changed that part of the game`.
+- The frame hook is the one the cursor movement depends on. If no frame has been reported for a second of ticks, `Hooks.tick()` (driven by Fabric API's tick event, which is not one of our mixins) treats each tick as a frame.
+- Without the pop hook the engine still sees the off hand empty a moment later. Without the mouse hooks the capture does not hold the player's mouse off.
+- If Mixin never loaded the config at all, `Bootstrap` does not start the adapter.
+
+### Testing it
+
+Two do-nothing mods, `aaa-xat-neighbour` and `zzz-xat-neighbour` (`buildSrc/…/NeighbourMod.groovy`), are installed in every self-test instance. Each has a mixin config, so ours is never the first or the last one Mixin handles. The self-test fails if they are missing, if any mixin whose target is loaded was not applied, if `MixinReport` has a problem, or if the frame hook was never called.
 
 ## The universal jar
 
@@ -105,14 +143,15 @@ Each entry of `project/support-matrix.json` becomes a Gradle project, `:mc-<vers
 1. takes the kernel and bootstrap jars as they are;
 2. takes each version's adapter jar, already remapped by Loom where needed;
 3. groups versions whose adapter came out byte-for-byte identical, which is most patch releases;
-4. relocates each distinct adapter to `me.vexmc.xelautototem.mc.<id>` with ASM, and its mixin config with it;
-5. writes the version-to-adapter index.
+4. checks every class against the mixin rules (see [Mixins](#mixins)) and stops if any is broken;
+5. relocates each distinct adapter to `me.vexmc.xelautototem.mc.<id>` with ASM, and its mixins to `me.vexmc.xelautototem.mixin.<id>`, marking the mixin classes as Java 16 class files (the one mixin config declares one compatibility level, `JAVA_16`, and the rules keep mixins to code that is the same bytes at any level);
+6. writes the index: which adapter serves which version, and which mixins each adapter has.
 
 33 versions currently come out as 16 adapters in about 650 KiB.
 
 Compiling against every version means there are no compatibility claims to get wrong: if 1.20.3 needs something 1.20.2 does not, the 1.20.3 project fails to compile. Deduplicating afterwards is safe by construction, because it only ever merges identical bytes.
 
-`./gradlew selfTestJar` builds the same jar with the tester left in. The release jar has it stripped, classes and mixin entries both.
+`./gradlew selfTestJar` builds the same jar with the tester left in. The release jar has it stripped, classes and mixin names both.
 
 ## Verifying
 

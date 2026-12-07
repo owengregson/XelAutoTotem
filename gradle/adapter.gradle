@@ -1,4 +1,3 @@
-import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import xat.Versions
 
@@ -59,37 +58,32 @@ repositories {
 	}
 }
 
-// Every class under mc/mixin in the selected sources is a mixin. The config
-// that lists them is generated, so adding a mixin to a seam is just adding the file.
-def generateMixinConfig = tasks.register('generateMixinConfig') {
+// Every class under me/vexmc/xelautototem/mixin in the selected sources is a
+// mixin, and nothing else may live there: Mixin refuses to load an ordinary
+// class from a mixin package. The list of them is generated, so adding a mixin
+// to a seam is just adding the file. The mod's one mixin config (in the
+// bootstrap) names no mixins; its plugin, MixinGate, hands Mixin this list.
+def generateAdapterIndex = tasks.register('generateAdapterIndex') {
 	def dirs = javaDirs
 	def outDir = generatedResources
-	def level = javaLevel
-	inputs.files(dirs.collect { fileTree(it) { include 'me/vexmc/xelautototem/mc/mixin/**/*.java' } })
-	inputs.property('level', level)
+	inputs.files(dirs.collect { fileTree(it) { include 'me/vexmc/xelautototem/mixin/**/*.java' } })
 	outputs.dir(outDir)
 	doLast {
 		def mixins = new TreeSet<String>()
 		dirs.each { File dir ->
-			new File(dir, 'me/vexmc/xelautototem/mc/mixin').listFiles()?.each { File f ->
+			new File(dir, 'me/vexmc/xelautototem/mixin').listFiles()?.each { File f ->
 				if (f.name.endsWith('.java')) mixins << f.name.substring(0, f.name.length() - 5)
 			}
 			// Mixins that only the self-test needs live one package down.
-			new File(dir, 'me/vexmc/xelautototem/mc/mixin/selftest').listFiles()?.each { File f ->
+			new File(dir, 'me/vexmc/xelautototem/mixin/selftest').listFiles()?.each { File f ->
 				if (f.name.endsWith('.java')) mixins << 'selftest.' + f.name.substring(0, f.name.length() - 5)
 			}
 		}
-		def config = [
-				required          : true,
-				minVersion        : '0.8',
-				package           : 'me.vexmc.xelautototem.mc.mixin',
-				compatibilityLevel: "JAVA_${level}".toString(),
-				client            : mixins.toList(),
-				injectors         : [defaultRequire: 1]
-		]
-		def target = new File(outDir.get().asFile, 'xelautototem.mc.mixins.json')
+		// Nothing but this file may be here; an earlier build's output would be packaged too.
+		outDir.get().asFile.deleteDir()
+		def target = new File(outDir.get().asFile, 'xelautototem.adapter.properties')
 		target.parentFile.mkdirs()
-		target.text = JsonOutput.prettyPrint(JsonOutput.toJson(config)) + '\n'
+		target.text = "mixins=${mixins.join(',')}\n"
 	}
 }
 
@@ -100,7 +94,7 @@ sourceSets {
 		}
 		resources {
 			srcDirs = [new File(adapterRoot, 'shared/resources')]
-			srcDir(files(generatedResources).builtBy(generateMixinConfig))
+			srcDir(files(generatedResources).builtBy(generateAdapterIndex))
 		}
 	}
 }
@@ -197,9 +191,12 @@ tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask
 	if (selfTestNonce) {
 		// -Pxat.selftest=<nonce> runs the scripted in-game test from the
 		// verification jar and quits. project/scripts/matrix.py drives this.
-		dependsOn ':selfTestJar'
+		dependsOn ':selfTestJar', ':neighbourMods'
+		// The neighbours are mods with mixin configs that sort before and after
+		// ours, so ours is never the last one Mixin handles (see xat.NeighbourMod).
 		mods.setFrom(rootProject.layout.buildDirectory.file("selftest/${jarBase}-selftest.jar"),
-				configurations.productionRuntimeMods, configurations.selfTestMods)
+				configurations.productionRuntimeMods, configurations.selfTestMods,
+				rootProject.fileTree(rootProject.layout.buildDirectory.dir('selftest/neighbours')) { include '*.jar' })
 		jvmArgs.add("-Dxelautototem.selftest=${selfTestNonce}".toString())
 		if (providers.gradleProperty('xat.selftest.cursor').isPresent()) {
 			jvmArgs.add('-Dxelautototem.selftest.cursor=true')

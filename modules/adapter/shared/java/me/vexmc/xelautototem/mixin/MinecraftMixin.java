@@ -1,4 +1,4 @@
-package me.vexmc.xelautototem.mc.mixin;
+package me.vexmc.xelautototem.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,7 +18,7 @@ import net.minecraft.client.Minecraft;
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
 	@Inject(method = "runTick", at = @At("HEAD"))
-	private void xat$frame(boolean advanceGameTime, CallbackInfo ci) {
+	private void xelautototem$frame(boolean advanceGameTime, CallbackInfo ci) {
 		Hooks.frame();
 	}
 }

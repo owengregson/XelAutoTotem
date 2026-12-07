@@ -1,4 +1,4 @@
-package me.vexmc.xelautototem.mc.mixin.selftest;
+package me.vexmc.xelautototem.mixin.selftest;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -12,5 +12,5 @@ import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 @Mixin(CreateWorldScreen.class)
 public interface CreateWorldScreenInvoker {
 	@Invoker("onCreate")
-	void xat$onCreate();
+	void xelautototem$onCreate();
 }

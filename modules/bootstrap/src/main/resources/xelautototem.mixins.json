@@ -1,7 +1,12 @@
 {
-	"required": true,
+	"required": false,
 	"minVersion": "0.8",
-	"package": "me.vexmc.xelautototem.bootstrap.unused",
+	"package": "me.vexmc.xelautototem.mixin",
+	"compatibilityLevel": "JAVA_16",
 	"plugin": "me.vexmc.xelautototem.bootstrap.MixinGate",
-	"mixins": []
+	"refmap": "xelautototem.refmap.json",
+	"mixins": [],
+	"injectors": {
+		"defaultRequire": 0
+	}
 }

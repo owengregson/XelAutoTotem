@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
@@ -25,8 +26,10 @@ import me.vexmc.xelautototem.kernel.port.GamePort;
 import me.vexmc.xelautototem.kernel.port.GamePort.Item;
 import me.vexmc.xelautototem.kernel.port.GamePort.Screen;
 import me.vexmc.xelautototem.kernel.ui.ConfigUi;
+import me.vexmc.xelautototem.bootstrap.MixinReport;
+import me.vexmc.xelautototem.mc.Hooks;
 import me.vexmc.xelautototem.mc.XatScreen;
-import me.vexmc.xelautototem.mc.mixin.selftest.CreateWorldScreenInvoker;
+import me.vexmc.xelautototem.mixin.selftest.CreateWorldScreenInvoker;
 import me.vexmc.xelautototem.mc.seam.MouseFeed;
 import me.vexmc.xelautototem.mc.seam.Screens;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -62,6 +65,10 @@ import net.minecraft.client.server.IntegratedServer;
 public final class SelfTest {
 	private static final Logger LOGGER = LogManager.getLogger("XelAutoTotem/SelfTest");
 	private static final int TICKS_PER_SECOND = 20;
+	/** True for a run that must not disturb whoever is at the computer. Also read by MouseGrabMixin. */
+	public static final boolean BACKGROUND = Boolean.getBoolean("xelautototem.selftest.background");
+	/** The do-nothing mods the runner installs on either side of this one (see xat.NeighbourMod in the build). */
+	private static final String[] NEIGHBOURS = {"aaa-xat-neighbour", "zzz-xat-neighbour"};
 
 	private final XatCore core;
 	private final GamePort game;
@@ -73,7 +80,7 @@ public final class SelfTest {
 	 * a test that must not disturb whoever is at the computer leaves it alone
 	 * and relies on the game being told where the cursor is.
 	 */
-	private final boolean movePointer = !Boolean.getBoolean("xelautototem.selftest.background");
+	private final boolean movePointer = !BACKGROUND;
 	private final Minecraft mc = Minecraft.getInstance();
 	private final List<String> results = new ArrayList<>();
 	private final Settings original;
@@ -88,6 +95,7 @@ public final class SelfTest {
 	private int inWorldTicks;
 	private boolean failed;
 	private boolean finished;
+	private boolean joinedWorld;
 
 	private XatScreen configScreen;
 	private int tabIndex;
@@ -177,7 +185,7 @@ public final class SelfTest {
 			case WAIT_CREATE:
 				if (Screens.current(mc) instanceof CreateWorldScreen) {
 					if (stageTicks > TICKS_PER_SECOND) {
-						((CreateWorldScreenInvoker) Screens.current(mc)).xat$onCreate();
+						((CreateWorldScreenInvoker) Screens.current(mc)).xelautototem$onCreate();
 						go(Stage.WAIT_WORLD);
 					}
 				} else if (stageTicks > 60 * TICKS_PER_SECOND) {
@@ -203,6 +211,7 @@ public final class SelfTest {
 				break;
 			case PREPARE_WORLD:
 				if (stageTicks > TICKS_PER_SECOND) {
+					joinedWorld = true;
 					pass("world", "created and joined, survival=" + game.survivalLike());
 					go(Stage.SCENARIOS);
 				}
@@ -599,6 +608,61 @@ public final class SelfTest {
 		return out.toString();
 	}
 
+	// ---- living next to other mods ----------------------------------------------------
+
+	/**
+	 * The test only means something for mod compatibility if this mod's mixin
+	 * config is neither the first nor the last one Mixin handles. The runner
+	 * installs a mod with a mixin config on either side to make sure of that,
+	 * and a run without them does not pass.
+	 */
+	private void neighbours() {
+		List<String> missing = new ArrayList<>();
+		for (String id : NEIGHBOURS) {
+			if (!FabricLoader.getInstance().isModLoaded(id)) {
+				missing.add(id);
+			}
+		}
+		if (missing.isEmpty()) {
+			pass("neighbours", "mods with mixin configs sorted before and after this one are loaded");
+		} else {
+			fail("neighbours", "not installed: " + missing);
+		}
+	}
+
+	/**
+	 * Every mixin whose target class is certainly loaded by now must have been
+	 * applied, every hook must have found its place, and the frame hook must
+	 * really have been called.
+	 */
+	private void mixins() {
+		List<String> expected = new ArrayList<>(Arrays.asList(
+				"MinecraftMixin", "MouseHandlerMixin", "MouseButtonMixin", "NativeImageAccessor"));
+		if (joinedWorld) {
+			expected.add("ClientPacketListenerMixin");
+			expected.add("CreateWorldScreenInvoker");
+		}
+		if (BACKGROUND) {
+			expected.add("MouseGrabMixin");
+		}
+		List<String> absent = new ArrayList<>();
+		for (String mixin : expected) {
+			if (!MixinReport.applied(mixin)) {
+				absent.add(mixin);
+			}
+		}
+		List<String> problems = MixinReport.problems();
+		if (!problems.isEmpty()) {
+			fail("mixins", String.join("; ", problems));
+		} else if (!absent.isEmpty()) {
+			fail("mixins", "not applied: " + absent);
+		} else if (Hooks.frames() == 0) {
+			fail("mixins", "the frame hook was never called");
+		} else {
+			pass("mixins", MixinReport.appliedCount() + " applied, every hook installed, " + Hooks.frames() + " frames seen");
+		}
+	}
+
 	// ---- plumbing ---------------------------------------------------------------------
 
 	private void command(String line) {
@@ -625,6 +689,8 @@ public final class SelfTest {
 		}
 		finished = true;
 		core.settings().set(original);
+		neighbours();
+		mixins();
 		List<String> lines = new ArrayList<>();
 		lines.add("nonce=" + nonce);
 		lines.add("minecraft=" + FabricLoader.getInstance().getModContainer("minecraft")

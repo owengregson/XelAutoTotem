@@ -5,7 +5,7 @@ import org.lwjgl.system.MemoryUtil;
 import com.mojang.blaze3d.platform.NativeImage;
 
 import me.vexmc.xelautototem.kernel.port.PixelImage;
-import me.vexmc.xelautototem.mc.mixin.NativeImageAccessor;
+import me.vexmc.xelautototem.mixin.NativeImageAccessor;
 import me.vexmc.xelautototem.mc.seam.Ids;
 import me.vexmc.xelautototem.mc.seam.Textures;
 import net.minecraft.client.Minecraft;
@@ -53,7 +53,7 @@ public final class UiTexture {
 		}
 		// The picture is already in the byte order the game's images use, so it
 		// goes across as one block.
-		long address = ((NativeImageAccessor) (Object) pixels).xat$pixels();
+		long address = ((NativeImageAccessor) (Object) pixels).xelautototem$pixels();
 		MemoryUtil.memIntBuffer(address, w * h).put(image.pixels(), 0, w * h);
 		texture.upload();
 		shown = image;

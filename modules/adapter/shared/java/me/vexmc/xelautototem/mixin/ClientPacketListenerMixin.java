@@ -1,4 +1,4 @@
-package me.vexmc.xelautototem.mc.mixin;
+package me.vexmc.xelautototem.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,7 +21,7 @@ import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin {
 	@Inject(method = "handleEntityEvent", at = @At("HEAD"))
-	private void xat$entityEvent(ClientboundEntityEventPacket packet, CallbackInfo ci) {
+	private void xelautototem$entityEvent(ClientboundEntityEventPacket packet, CallbackInfo ci) {
 		Hooks.entityEvent(packet);
 	}
 }

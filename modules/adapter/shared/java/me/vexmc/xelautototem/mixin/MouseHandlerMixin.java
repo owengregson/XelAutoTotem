@@ -1,4 +1,4 @@
-package me.vexmc.xelautototem.mc.mixin;
+package me.vexmc.xelautototem.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,14 +23,14 @@ import net.minecraft.client.MouseHandler;
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
 	@Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
-	private void xat$move(CallbackInfo ci) {
+	private void xelautototem$move(CallbackInfo ci) {
 		if (Hooks.blocksMouse()) {
 			ci.cancel();
 		}
 	}
 
 	@Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
-	private void xat$scroll(CallbackInfo ci) {
+	private void xelautototem$scroll(CallbackInfo ci) {
 		if (Hooks.blocksMouse()) {
 			ci.cancel();
 		}

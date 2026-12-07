@@ -1,13 +1,13 @@
 # Verification
 
-What has been checked, how, and what has not. Last updated 2026-11-30 for 2.0.0.
+What has been checked, how, and what has not. Last updated 2026-12-06 for 2.0.1; the sections from "Results for 2.0.0" on describe 2.0.0 and are kept as they were.
 
 ## What each layer proves
 
 | Layer | Command | Proves |
 | --- | --- | --- |
 | Kernel tests | `./gradlew :kernel:check` | The engine, timing, mouse model, settings and both settings screens behave as specified against a simulated game. 138 tests. |
-| Compilation | `./gradlew build` | The adapter compiles against every one of the 33 supported versions and their Fabric API. |
+| Compilation | `./gradlew build` | The adapter compiles against every one of the 33 supported versions and their Fabric API, and every mixin keeps to the rules that stop it colliding with other mods (`MixinPolicy`, see [architecture](architecture.md#mixins)). |
 | In-game self-test | `python project/scripts/matrix.py` | On a real client with the shipped jar: the right adapter loads, the mixins apply, the settings screen draws, Mod Menu reaches it, and the scenarios below end the way they should. |
 
 ## The in-game scenarios
@@ -28,6 +28,34 @@ Each one arranges the inventory with server commands in a freshly created single
 | `restock-cursor` | Inventory opens and a spare totem is number-keyed onto the hotbar |
 
 The last six move the real pointer and only run with `--cursor`.
+
+Every run, boot-only ones included, also ends with two checks that are not scenarios:
+
+| Check | What it checks |
+| --- | --- |
+| `neighbours` | The two do-nothing mods the runner installs are loaded. Each has a mixin config, one sorting before this mod's and one after, so this mod's config is neither the first nor the last one Mixin handles. A run without them fails. |
+| `mixins` | Every mixin whose target class has been loaded was applied, the game class really calls every hook (`MixinReport`), and the frame hook was called. |
+
+## Results for 2.0.1
+
+2.0.1 changes how the mixins reach Mixin and nothing about what the mod does (see [What went wrong in 2.0.0](architecture.md#what-went-wrong-in-200)). Same machine as below, all runs in the background, with the final jar, on 2026-12-06.
+
+| What was run | Result |
+| --- | --- |
+| The 2.0.0 code with the two neighbour mods, on 26.3 | Crashed before the window opened with the `ConcurrentModificationException` of issue #3, same stack trace |
+| All ten scenarios, on 1.17.1, 1.18.2, 1.19.4, 1.20.6, 1.21.11 and 26.3 | All pass, `neighbours` and `mixins` included |
+| Boot-only (settings screen, a click, Mod Menu, `neighbours`, `mixins`), on all 33 versions | All pass |
+| A hook written to target a method that does not exist, on 26.3 | The game started, the log named the hook, and the run failed on `mixins` as it should |
+| A mixin written to break the rules (a redirect, an injection inside a method body, a field, an unprefixed name) | The build refused it and listed each broken rule |
+
+The last two were temporary files, removed again.
+
+Not checked for 2.0.1:
+
+- Real mods as neighbours. The neighbours are empty configs; they reproduce the crash of issue #3 exactly, but nothing was run next to Sodium, ModernFix or the reporter's 80-mod instance.
+- What the mod does when a hook is really missing. That the game starts and the log says so was seen; the stand-in for the frame hook (`Hooks.tick`) has never run, because the frame hook has never been missing.
+- Fabric Loader older than 0.20.1, as before.
+- The dev run (`runClient`), as before. It reads its list of mixins from a different file than the shipped jar does.
 
 ## Results for 2.0.0
 
@@ -86,6 +114,7 @@ Recorded because each one changed what the test does.
 
 - **Clicks did nothing in the settings screen on 26.3.** 26.3 renumbered the mouse buttons (left is 1, not 0). The test had been switching tabs by calling the kernel, not by clicking. It now moves the cursor onto Done and delivers a real left-button event for the running version (`settings-click`).
 - **Mod Menu rejected the mod's entry.** The loader checks the declared type of the entrypoint field, which was `Object`. The test had asked the loader for the entry as a plain object, which succeeds regardless. It now asks for it typed as `ModMenuApi`, exactly as Mod Menu does.
+- **The game crashed at launch next to other mods (2.0.0, issue #3).** The mod added a mixin config while Mixin was walking its list of configs, which only fails when another mod's config comes later in that list. The test instance held Fabric API and Mod Menu, whose ids all sort before `xelautototem`, so ours was always last. The instance now always holds a mod on either side, and the test fails without them.
 
 ## Things to know about these results
 

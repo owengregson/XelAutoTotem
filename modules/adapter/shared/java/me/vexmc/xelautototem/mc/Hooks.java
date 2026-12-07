@@ -30,9 +30,51 @@ public final class Hooks {
 
 	/** Start of a frame, before the game processes it. */
 	public static void frame() {
+		frames++;
 		if (core != null) {
 			core.onFrame();
 		}
+	}
+
+	// ---- when the frame hook is missing ----------------------------------------------
+
+	/** The game runs at most ten ticks per frame; twice that with no frame means there is no frame hook. */
+	private static final int TICKS_WITHOUT_A_FRAME = 20;
+
+	private static int frames;
+	private static int framesAtLastTick;
+	private static int ticksWithoutFrame;
+
+	/**
+	 * Once per client tick, from Fabric API's tick event, which is not one of
+	 * this mod's mixins.
+	 *
+	 * The mixins are allowed to fail without stopping the game, so the frame
+	 * hook, the one everything that moves the cursor hangs on, has a stand-in:
+	 * if no frame has been seen for a whole second of ticks, each tick counts
+	 * as a frame. The cursor then moves twenty times a second, which is coarse
+	 * but works.
+	 *
+	 * @return true on the tick the stand-in takes over, so it can be logged once
+	 */
+	static boolean tick() {
+		if (frames != framesAtLastTick) {
+			framesAtLastTick = frames;
+			ticksWithoutFrame = 0;
+			return false;
+		}
+		if (ticksWithoutFrame < TICKS_WITHOUT_A_FRAME) {
+			return ++ticksWithoutFrame == TICKS_WITHOUT_A_FRAME;
+		}
+		if (core != null) {
+			core.onFrame();
+		}
+		return false;
+	}
+
+	/** How many frames the frame hook has reported. */
+	public static int frames() {
+		return frames;
 	}
 
 	// ---- shutting the player's mouse out ---------------------------------------------
