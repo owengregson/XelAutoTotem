@@ -64,6 +64,9 @@ OPTIONS = {
     "narrator": "0",
     "fullscreen": "false",
     "guiScale": "2",
+    # demo.py sets a window size in the same instance; a test run takes it back.
+    "overrideWidth": "0",
+    "overrideHeight": "0",
     "soundCategory_master": "0.0",
 }
 

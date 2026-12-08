@@ -113,6 +113,7 @@ public final class SelfTest {
 	private boolean reportedAbort;
 	private int popsBefore;
 	private int refillsBefore;
+	private Demo demo;
 
 	private SelfTest(XatCore core, GamePort game, String nonce) {
 		this.core = core;
@@ -217,7 +218,11 @@ public final class SelfTest {
 				}
 				break;
 			case SCENARIOS:
-				scenarios();
+				if (Demo.REQUESTED) {
+					demo();
+				} else {
+					scenarios();
+				}
 				break;
 			case DONE:
 			default:
@@ -582,6 +587,23 @@ public final class SelfTest {
 				}
 				break;
 		}
+	}
+
+	/** In place of the scenarios: the scene recorded for the README. See {@link Demo}. */
+	private void demo() {
+		if (demo == null) {
+			demo = new Demo(core, game, mc, this::command, original);
+		}
+		String outcome = demo.tick();
+		if (outcome == null) {
+			return;
+		}
+		if (outcome.startsWith("PASS ")) {
+			pass("demo", outcome.substring(5));
+		} else {
+			fail("demo", outcome.substring(5));
+		}
+		go(Stage.DONE);
 	}
 
 	private void nextScenario() {

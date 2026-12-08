@@ -14,7 +14,7 @@ modules/
   tester/      the in-game self-test. Built like the adapter, stripped from releases.
 project/
   support-matrix.json   the list of supported versions. Everything derives from it.
-  scripts/              matrix runner, API explorer, matrix updater
+  scripts/              matrix runner, API explorer, matrix updater, demo recorder
   docs/
 versions/      generated: one Gradle project per matrix entry (git-ignored)
 ```
@@ -164,6 +164,8 @@ Three layers, cheapest first.
 `--cursor` adds the scenarios that move the real mouse pointer. They need the game window to stay focused.
 
 See [verification.md](verification.md) for the current results.
+
+The animation in the README is made the same way. `python project/scripts/demo.py` launches the game as the matrix does, and the tester plays one staged scene in place of the scenarios (class `Demo`: eight end crystals going off next to the player, a totem popped by each; three at an easy pace with the settings as shipped, then five as fast as the mod refills on the Quick preset) and saves the frame on screen about thirty times a second. `DemoGif.java` then writes the GIF. It is not a test: it passes when eight totems popped and eight were replaced, and what it is for is the picture. It needs Minecraft 1.19.4 or later, for the command that sets a crystal off.
 
 ## Working on it
 

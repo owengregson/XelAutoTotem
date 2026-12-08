@@ -7,6 +7,12 @@ A client-side Fabric mod that keeps a Totem of Undying in your off hand. When on
 
 One jar runs on every Minecraft release from **1.17.1 to 26.3**.
 
+<p align="center">
+  <img src="./project/docs/demo.gif" width="640" alt="Eight end crystals go off next to a player: three at an easy pace, then five in quick succession. Each time the totem in the off hand pops and the mod puts in the next one: the first from the hotbar, the other seven by opening the inventory, moving the cursor onto a totem and pressing swap-hands.">
+</p>
+
+Eight end crystals in a row on hard difficulty. The first totem is replaced from the hotbar; after that there is none there, so each of the other seven is fetched from the inventory with the cursor. The first three crystals go off at an easy pace, with the settings the mod ships with, except that *Keep totems on the hotbar* is off, which would otherwise fetch a spare on every visit to the inventory. The last five use the *Quick* preset with *Longest refill* at 150 ms, and each goes off as soon as the off hand is full again: a totem every 0.65 seconds. The game itself ignores a second hit within half a second of the first, so totems cannot be popped much faster than that. This is the game itself, recorded by [`demo.py`](project/scripts/demo.py); the pointer is drawn in afterwards, because the recording runs in the background where the real one is left alone.
+
 > ⚠️ Automating inputs is against the rules of many servers. Check before you use this anywhere but your own world. You are responsible for where you use it; the software is provided for educational purposes.
 
 ## Install
@@ -123,6 +129,7 @@ runs the unit tests and writes `build/libs/XelAutoTotem-<version>.jar`. The firs
 ./gradlew :mc-1.21.11:runClient -Pxat.versions=1.21.11     # dev client for one version
 python project/scripts/matrix.py                           # play the self-test on one real client per major version
 python project/scripts/matrix.py 1.21.11 --cursor          # one version, including the cursor scenarios
+python project/scripts/demo.py                             # record the animation at the top of this page again
 ```
 
 On Windows the self-test runs in the background: no window appears and your pointer is not touched. Add `--visible` to watch it.
