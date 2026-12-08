@@ -11,7 +11,7 @@ One jar runs on every Minecraft release from **1.17.1 to 26.3**.
   <img src="./project/docs/demo.gif" width="640" alt="Eight end crystals go off next to a player: three at an easy pace, then five in quick succession. Each time the totem in the off hand pops and the mod puts in the next one: the first from the hotbar, the other seven by opening the inventory, moving the cursor onto a totem and pressing swap-hands.">
 </p>
 
-Eight end crystals in a row on hard difficulty. The first totem is replaced from the hotbar; after that there is none there, so each of the other seven is fetched from the inventory with the cursor. The first three crystals go off at an easy pace, with the settings the mod ships with, except that *Keep totems on the hotbar* is off, which would otherwise fetch a spare on every visit to the inventory. The last five use the *Quick* preset with *Longest refill* at 150 ms, and each goes off as soon as the off hand is full again: a totem every 0.65 seconds. The game itself ignores a second hit within half a second of the first, so totems cannot be popped much faster than that. This is the game itself, recorded by [`demo.py`](project/scripts/demo.py); the pointer is drawn in afterwards, because the recording runs in the background where the real one is left alone.
+XelAutoTotem running. No manual cursor input was applied during this test.
 
 > ⚠️ Automating inputs is against the rules of many servers. Check before you use this anywhere but your own world. You are responsible for where you use it; the software is provided for educational purposes.
 
